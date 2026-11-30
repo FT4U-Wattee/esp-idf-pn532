@@ -46,6 +46,8 @@ esp_err_t pn532_new_driver_i2c(gpio_num_t sda,
 
     io_handle->reset = reset;
     io_handle->irq = irq;
+    io_handle->power = GPIO_NUM_NC;
+    io_handle->power_on_level = 1;
 
     dev_config->i2c_port_number = i2c_port_number;
     dev_config->scl = scl;

@@ -51,6 +51,8 @@ esp_err_t pn532_new_driver_hsu(gpio_num_t uart_rx,
 
     io_handle->reset = reset;
     io_handle->irq = irq;
+    io_handle->power = GPIO_NUM_NC;
+    io_handle->power_on_level = 1;
 
     dev_config->uart_port = uart_port;
     dev_config->uart_rx = uart_rx;

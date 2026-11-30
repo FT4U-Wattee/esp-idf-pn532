@@ -46,6 +46,19 @@ esp_err_t pn532_init(pn532_io_handle_t io_handle)
             return ESP_FAIL;
     }
 
+    if (io_handle->power != GPIO_NUM_NC) {
+        // configure the supply switch pin; the level is set first, so the
+        // module stays powered while the pin becomes an output
+        gpio_set_level(io_handle->power, io_handle->power_on_level);
+        io_conf.intr_type = GPIO_INTR_DISABLE;
+        io_conf.mode = GPIO_MODE_OUTPUT;
+        io_conf.pin_bit_mask = ((1ULL) << io_handle->power);
+        io_conf.pull_down_en = 0;
+        io_conf.pull_up_en = 0;
+        if (gpio_config(&io_conf) != ESP_OK)
+            return ESP_FAIL;
+    }
+
 #ifdef CONFIG_ENABLE_IRQ_ISR
     if (io_handle->irq != GPIO_NUM_NC) {
         if (io_handle->IRQQueue != NULL)
@@ -78,7 +91,7 @@ esp_err_t pn532_init(pn532_io_handle_t io_handle)
     }
 
     // Reset the PN532
-    if (io_handle->reset != GPIO_NUM_NC) {
+    if (io_handle->reset != GPIO_NUM_NC || io_handle->power != GPIO_NUM_NC) {
         ESP_LOGD(TAG, "reset PN532 ...");
         pn532_reset(io_handle);
         ESP_LOGD(TAG, "reset done");
@@ -159,14 +172,42 @@ void pn532_delete_driver(pn532_io_handle_t io_handle)
         io_handle->pn532_release_driver(io_handle);
 }
 
+esp_err_t pn532_set_power_pin(pn532_io_handle_t io_handle, gpio_num_t power, int on_level)
+{
+    if (io_handle == NULL)
+        return ESP_ERR_INVALID_ARG;
+
+    io_handle->power = power;
+    io_handle->power_on_level = on_level ? 1 : 0;
+    return ESP_OK;
+}
+
 void pn532_reset(pn532_io_handle_t io_handle)
 {
-    if (io_handle->reset == GPIO_NUM_NC)
+    if (io_handle->reset == GPIO_NUM_NC && io_handle->power == GPIO_NUM_NC)
         return;
 
-    gpio_set_level(io_handle->reset, 0);
-    vTaskDelay(400 / portTICK_PERIOD_MS);
-    gpio_set_level(io_handle->reset, 1);
+    if (io_handle->reset != GPIO_NUM_NC)
+        gpio_set_level(io_handle->reset, 0);
+
+    if (io_handle->power != GPIO_NUM_NC) {
+        // while the supply is off, no internal pull-up may feed the module
+        // through its IRQ pin; the reset pin is held low above
+        if (io_handle->irq != GPIO_NUM_NC)
+            gpio_pullup_dis(io_handle->irq);
+        gpio_set_level(io_handle->power, !io_handle->power_on_level);
+        vTaskDelay(CONFIG_PN532_POWER_OFF_MS / portTICK_PERIOD_MS);
+        gpio_set_level(io_handle->power, io_handle->power_on_level);
+        vTaskDelay(CONFIG_PN532_POWER_ON_MS / portTICK_PERIOD_MS);
+        if (io_handle->irq != GPIO_NUM_NC)
+            gpio_pullup_en(io_handle->irq);
+    }
+    else {
+        vTaskDelay(400 / portTICK_PERIOD_MS);
+    }
+
+    if (io_handle->reset != GPIO_NUM_NC)
+        gpio_set_level(io_handle->reset, 1);
     vTaskDelay(CONFIG_PN532_RESET_RELEASE_DELAY_MS / portTICK_PERIOD_MS);
 
     io_handle->isSAMConfigDone = false;

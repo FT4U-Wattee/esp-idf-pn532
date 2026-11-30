@@ -40,6 +40,8 @@ struct pn532_io_t {
 
     gpio_num_t reset;
     gpio_num_t irq;
+    gpio_num_t power;
+    int power_on_level;
 
     bool isSAMConfigDone;
 #ifdef CONFIG_ENABLE_IRQ_ISR
@@ -69,7 +71,20 @@ void pn532_release(pn532_io_handle_t io_handle);
 void pn532_delete_driver(pn532_io_handle_t io_handle);
 
 /**
- * Reset PN532 RFID module
+ * Set the GPIO that switches the module's supply (e.g. a MOSFET), so that
+ * pn532_reset() power-cycles the module. Call it after pn532_new_driver_*()
+ * and before pn532_init(). Works alone or together with the reset pin.
+ * @param io_handle PN532 io handle
+ * @param power GPIO driving the supply switch, GPIO_NUM_NC for none
+ * @param on_level GPIO level that switches the supply on (0 or 1)
+ * @return ESP_OK if successful
+ */
+esp_err_t pn532_set_power_pin(pn532_io_handle_t io_handle, gpio_num_t power, int on_level);
+
+/**
+ * Reset PN532 RFID module: power-cycles it when a power pin is set, pulses
+ * the reset (RSTPDN) pin when one is set, or both: RSTPDN is held low while
+ * the supply is off and released after it is back on.
  * @param io_handle PN532 io handle
  */
 void pn532_reset(pn532_io_handle_t io_handle);

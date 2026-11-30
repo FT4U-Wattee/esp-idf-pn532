@@ -60,6 +60,8 @@ esp_err_t pn532_new_driver_spi(gpio_num_t miso,
 
     io_handle->reset = reset;
     io_handle->irq = irq;
+    io_handle->power = GPIO_NUM_NC;
+    io_handle->power_on_level = 1;
 
     dev_config->spi_host = spi_host;
     dev_config->clock_frequency = clock_frequency;
