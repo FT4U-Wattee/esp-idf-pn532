@@ -167,7 +167,7 @@ void pn532_reset(pn532_io_handle_t io_handle)
     gpio_set_level(io_handle->reset, 0);
     vTaskDelay(400 / portTICK_PERIOD_MS);
     gpio_set_level(io_handle->reset, 1);
-    vTaskDelay(10 / portTICK_PERIOD_MS);
+    vTaskDelay(CONFIG_PN532_RESET_RELEASE_DELAY_MS / portTICK_PERIOD_MS);
 
     io_handle->isSAMConfigDone = false;
 }

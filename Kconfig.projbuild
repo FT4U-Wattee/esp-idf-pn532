@@ -11,4 +11,13 @@ menu "PN532 Options"
 	config IRQDEBUG
 		bool "Enable IRQ Pin related debug messages"
 		default false
+	config PN532_RESET_RELEASE_DELAY_MS
+		int "Wait after releasing the reset pin (ms)"
+		range 10 1000
+		default 10
+		help
+			Time pn532_reset() waits after driving the reset (RSTPDN) pin high
+			before the first command is sent. Some boards do not acknowledge
+			the first I2C write 10 ms after a reset; 50 to 100 ms is a safe value
+			for them.
 endmenu
